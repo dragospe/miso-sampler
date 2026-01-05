@@ -1,21 +1,26 @@
 -----------------------------------------------------------------------------
-{-# LANGUAGE CPP               #-}
-{-# LANGUAGE LambdaCase        #-}
-{-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE TemplateHaskell #-}
+{-# LANGUAGE CPP #-}
+
 -----------------------------------------------------------------------------
 module Main where
+
 -----------------------------------------------------------------------------
 
-import           Language.Javascript.JSaddle (liftJSM)
-import           Miso
-import           Miso.Html.Element as H
-import           Miso.Html.Property as P
-import qualified Miso.CSS as CSS
-import Miso.Canvas as C
+import Data.List
+import Control.Monad.Primitive (PrimMonad)
+import Control.Monad.Trans (lift, liftIO)
+import Data.Char (toLower, chr)
+import Data.Map.Strict as M
+import Miso (events, KeyCode (KeyCode), Effect, reload, startApp, component, keyboardEvents, get)
 import qualified Miso.CSS.Color as Color
-
-type Model = ()
-type Action = () 
+import Miso.Canvas qualified as C
+import Miso.Html.Property qualified as P
+import Miso.Lens (lens, (%=), Lens, view, set, (.=), (+=))
+import System.Random( StdGen, getStdGen )
+import Miso.Lens.TH
+import Data.Time (Day)
+import Model
 
 #ifdef WASM
 #ifndef INTERACTIVE
@@ -25,47 +30,49 @@ foreign export javascript "hs_start" main :: IO ()
 -----------------------------------------------------------------------------
 main :: IO ()
 #ifdef INTERACTIVE
-main = reload (startApp app)
+main = reload $ do
 #else
-main = run (startApp app)
+main = run $ do
 #endif
+  gen <- getStdGen
+  model <- liftIO $ mkModel gen
+  startApp (component model updateModel viewModel) {
+    events = keyboardEvents
+                                                       }
+
 -----------------------------------------------------------------------------
-app :: App Model Action
-app = (component () updateModel viewModel)
-  { events = pointerEvents
-  , styles = []
-  }
------------------------------------------------------------------------------
-updateModel :: Action -> Transition Model Action
-updateModel () = pure () 
------------------------------------------------------------------------------
-viewModel :: Model -> View Model Action
-viewModel _x = H.div_
-  [ CSS.style_ [CSS.position "absolute", CSS.top "50px", CSS.left "50px"]]
-  [ mount canvasComp ]
+
+message :: String
+message = "Guess The Letter from 'a' (lower) to 'z' (higher)"
 
 
-canvasComp :: Component parent () Action 
-canvasComp = component () (const (pure ())) (const myCanvas)
+data Action = ActionKeyDown (KeyCode)
 
-myCanvas :: View Model Action
-myCanvas = C.canvas [P.width_ "500", P.height_ "300"] initCanvas drawCanvas
 
-initCanvas :: DOMRef -> Canvas Image
-initCanvas _ = liftJSM $ newImage "miso.png"
 
-drawCanvas :: Image -> Canvas ()
-drawCanvas misoImg = do 
-  -- background
-  fillStyle $ C.color $ Color.hex "ffffaa"
-  fillRect (0, 0, 500, 300)
+updateModel :: Action -> Effect parent Model Action
+updateModel (ActionKeyDown (KeyCode keyDown)) =
+  let
+    letterPressed :: Char
+    letterPressed = toLower . chr $ keyDown
+  in
+    do
+      model <- get
+      guesses += 1
+      -- TODO: Use vector instead
+      lettersGuessed %= \previousGuesses -> previousGuesses ++ [letterPressed]
+      if (letterPressed == view letterToGuess model)
+      then gameOver .= True
+      else
+        let
+            letterIndex :: Maybe Int
+            letterIndex = elemIndex letterToGuess letters
 
-  -- text
-  fillStyle $ C.color $ Color.hex "000000"
-  font "20px Sans-Serif"
-  textBaseline C.TextBaselineTop
-  fillText ("Hello world", 195, 80)
-  
-  -- image
-  drawImage (misoImg, 160, 130) 
+            guessIndex :: Maybe Int
+            guessIndex = elemIndex letterPressed letters
+        in
+            case guessIndex of
+                Nothing -> NotALetter
+                Just i -> if guessIndex > letterIndex then Just Lower else Just Higher
 
+viewModel = _

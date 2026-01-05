@@ -7,11 +7,7 @@ allow-newer:
 source-repository-package
   type: git
   location: https://github.com/dmjio/miso
-  tag: 2e8dd81f9731229f83cac6137843ec3a9d498b86
-
-source-repository-package
-  type: git
-  location: https://github.com/dragospe/miso-ui
+  tag: a138676dd0151eb13155c3e0f553eb41ae85e158
 
 flags: +template-haskell
 
@@ -20,3 +16,7 @@ jobs: $ncpus
 documentation: true
 
 haddock-hoogle: true
+
+tests: true
+
+test-show-details: direct

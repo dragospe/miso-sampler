@@ -21,11 +21,17 @@ flag interactive
 common warnings
   ghc-options:
     -funbox-strict-fields -O2 -ferror-spans -fspecialise-aggressively -Wall
+    -- -Wall
+    -Wcompat -Wincomplete-uni-patterns
+      -Wincomplete-record-updates -Wredundant-constraints
+      -Wmissing-export-lists -Wmissing-deriving-strategies -Werror
+      -Wno-partial-type-signatures
 
 common options
   if arch(wasm32)
     ghc-options:
       -no-hs-main -optl-mexec-model=reactor "-optl-Wl,--export=hs_start"
+
     cpp-options:
       -DWASM
     if flag (interactive)
@@ -36,14 +42,49 @@ common options
      ld-options:
        -sEXPORTED_RUNTIME_METHODS=HEAP8
 
+common extensions
+  default-extensions:
+    NoStarIsType
+    BangPatterns
+    BinaryLiterals
+    ConstraintKinds
+    DataKinds
+    DeriveAnyClass
+    DeriveGeneric
+    DeriveTraversable
+    DerivingVia
+    DuplicateRecordFields
+    EmptyCase
+    FlexibleContexts
+    FlexibleInstances
+    GeneralisedNewtypeDeriving
+    HexFloatLiterals
+    ImportQualifiedPost
+    InstanceSigs
+    KindSignatures
+    LambdaCase
+    MultiParamTypeClasses
+    NumericUnderscores
+    OverloadedLabels
+    OverloadedStrings
+    ScopedTypeVariables
+    StandaloneDeriving
+    TupleSections
+    TypeApplications
+    TypeFamilies
+    TypeOperators
+    UndecidableInstances
+
 executable app
   import:
-    options, warnings
+    options, warnings, extensions
   main-is:
     Main.hs
+  other-modules:
+    Model
   build-depends: 
     base < 5, containers >= 0.7, miso >= 1.9, transformers,
-     miso-ui, jsaddle
+     mtl, time, primitive, random
   hs-source-dirs:
     app
   default-language:
